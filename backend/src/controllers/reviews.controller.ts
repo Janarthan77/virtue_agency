@@ -1,8 +1,5 @@
 import { Request, Response } from "express";
-import { supabase, ReviewRecord } from "../services/supabase.service.js";
-
-// In-memory fallback runtime cache (strictly empty by default - no mock JSON data)
-export const fallbackReviews: ReviewRecord[] = [];
+import { supabase } from "../services/supabase.service.js";
 
 /**
  * GET /api/reviews
@@ -27,35 +24,18 @@ export async function getReviews(req: Request, res: Response): Promise<void> {
     const { data, error } = await query;
 
     if (error) {
-      console.warn("Supabase reviews query warning:", error.message);
-      let list = [...fallbackReviews];
-      if (status && status !== "all") {
-        list = list.filter((r) => r.status === status);
-      }
-      if (category && category !== "all") {
-        list = list.filter((r) => r.category === category);
-      }
-      if (search) {
-        const q = (search as string).toLowerCase();
-        list = list.filter(
-          (r) =>
-            r.name.toLowerCase().includes(q) ||
-            (r.role && r.role.toLowerCase().includes(q)) ||
-            r.text.toLowerCase().includes(q)
-        );
-      }
-      res.json({ success: true, count: list.length, reviews: list });
+      console.error("Supabase reviews query error:", error.message);
+      res.status(500).json({ success: false, reviews: [], error: error.message });
       return;
     }
 
-    // Return strictly database records! If database has 0 items, returns empty array []
     const reviewsList = data || [];
     res.json({ success: true, count: reviewsList.length, reviews: reviewsList });
   } catch (err: unknown) {
     res.status(500).json({
       success: false,
       error: err instanceof Error ? err.message : "Error fetching reviews",
-      reviews: fallbackReviews,
+      reviews: [],
     });
   }
 }
@@ -85,8 +65,6 @@ export async function createReview(req: Request, res: Response): Promise<void> {
       is_featured: body.is_featured !== undefined ? Boolean(body.is_featured) : true,
     };
 
-    // 1. Try to insert into public.reviews table
-    let savedReview: any = insertData;
     const { data: revData, error: revError } = await supabase
       .from("reviews")
       .insert([insertData])
@@ -94,16 +72,11 @@ export async function createReview(req: Request, res: Response): Promise<void> {
       .single();
 
     if (revError) {
-      console.warn("Supabase reviews insert error:", revError.message);
-      const mock = { ...insertData, id: Date.now(), created_at: new Date().toISOString() };
-      fallbackReviews.unshift(mock);
-      savedReview = mock;
-    } else if (revData) {
-      savedReview = revData;
-      fallbackReviews.unshift(revData);
+      res.status(400).json({ success: false, error: revError.message });
+      return;
     }
 
-    // 2. Also automatically log as an enquiry lead so it reflects in Enquiries module
+    // Automatically log as an enquiry lead so it reflects in Enquiries module
     try {
       await supabase.from("enquiries").insert([
         {
@@ -131,7 +104,7 @@ export async function createReview(req: Request, res: Response): Promise<void> {
     res.status(201).json({
       success: true,
       message: "Client feedback received and stored successfully.",
-      review: savedReview,
+      review: revData,
     });
   } catch (err: unknown) {
     res.status(500).json({
@@ -158,14 +131,7 @@ export async function updateReview(req: Request, res: Response): Promise<void> {
       .single();
 
     if (error) {
-      console.warn("Supabase update error (updating fallback):", error.message);
-      const idx = fallbackReviews.findIndex((r) => String(r.id) === String(id));
-      if (idx !== -1) {
-        fallbackReviews[idx] = { ...fallbackReviews[idx], ...updates };
-        res.json({ success: true, review: fallbackReviews[idx] });
-        return;
-      }
-      res.status(404).json({ success: false, error: "Review not found" });
+      res.status(400).json({ success: false, error: error.message });
       return;
     }
 
@@ -188,14 +154,9 @@ export async function deleteReview(req: Request, res: Response): Promise<void> {
 
     const { error } = await supabase.from("reviews").delete().eq("id", id);
 
-    // Also remove from fallback
-    const idx = fallbackReviews.findIndex((r) => String(r.id) === String(id));
-    if (idx !== -1) {
-      fallbackReviews.splice(idx, 1);
-    }
-
     if (error) {
-      console.warn("Supabase delete review notice:", error.message);
+      res.status(400).json({ success: false, error: error.message });
+      return;
     }
 
     res.json({ success: true, message: "Review deleted successfully" });

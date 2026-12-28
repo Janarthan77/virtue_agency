@@ -1,17 +1,27 @@
 import { Request, Response } from "express";
 import { supabase } from "../services/supabase.service.js";
-import { fallbackEnquiries } from "./enquiries.controller.js";
-import { fallbackProjects } from "./projects.controller.js";
-import { fallbackGallery } from "./gallery.controller.js";
 
 export async function getDashboardStats(req: Request, res: Response): Promise<void> {
   try {
-    const { data: enquiries } = await supabase.from("enquiries").select("status, mail_history");
-    const { count: projectCount } = await supabase.from("projects").select("*", { count: "exact", head: true });
-    const { count: galleryCount } = await supabase.from("gallery").select("*", { count: "exact", head: true });
-    const { count: servicesCount } = await supabase.from("services").select("*", { count: "exact", head: true });
+    const [
+      { data: enquiries, error: enquiriesError },
+      { count: projectCount, error: projectsError },
+      { count: galleryCount, error: galleryError },
+      { count: servicesCount, error: servicesError },
+    ] = await Promise.all([
+      supabase.from("enquiries").select("status, mail_history"),
+      supabase.from("projects").select("*", { count: "exact", head: true }),
+      supabase.from("gallery").select("*", { count: "exact", head: true }),
+      supabase.from("services").select("*", { count: "exact", head: true }),
+    ]);
 
-    const list = enquiries || fallbackEnquiries;
+    const dbError = enquiriesError || projectsError || galleryError || servicesError;
+    if (dbError) {
+      res.status(500).json({ success: false, error: dbError.message });
+      return;
+    }
+
+    const list = enquiries || [];
 
     let newCount = 0;
     let inReviewCount = 0;
@@ -42,8 +52,8 @@ export async function getDashboardStats(req: Request, res: Response): Promise<vo
         mailSent: mailSentCount,
         archived: archivedCount,
         totalEmailsSent,
-        totalProjects: projectCount || fallbackProjects.length,
-        totalGalleryItems: galleryCount || fallbackGallery.length,
+        totalProjects: projectCount ?? 0,
+        totalGalleryItems: galleryCount ?? 0,
         totalServices: servicesCount ?? 0,
       },
     });
@@ -51,4 +61,3 @@ export async function getDashboardStats(req: Request, res: Response): Promise<vo
     res.status(500).json({ success: false, error: err instanceof Error ? err.message : "Error fetching stats" });
   }
 }
-

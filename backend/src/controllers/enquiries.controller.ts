@@ -2,11 +2,8 @@ import { Request, Response } from "express";
 import { supabase, EnquiryRecord } from "../services/supabase.service.js";
 import { sendEmail } from "../services/resend.service.js";
 
-// Runtime fallback for enquiries
-export const fallbackEnquiries: EnquiryRecord[] = [];
-
 /**
- * Fetch enquiries for admin
+ * Fetch enquiries for admin from Supabase DB
  */
 export async function getEnquiries(req: Request, res: Response): Promise<void> {
   try {
@@ -24,27 +21,14 @@ export async function getEnquiries(req: Request, res: Response): Promise<void> {
     const { data, error } = await query;
 
     if (error) {
-      console.warn("Supabase enquiries query error (using fallback):", error.message);
-      let list = [...fallbackEnquiries];
-      if (status && status !== "all") {
-        list = list.filter((e) => e.status === status);
-      }
-      if (search) {
-        const q = (search as string).toLowerCase();
-        list = list.filter(
-          (e) =>
-            e.name.toLowerCase().includes(q) ||
-            e.email.toLowerCase().includes(q) ||
-            (e.company && e.company.toLowerCase().includes(q))
-        );
-      }
-      res.json({ success: true, count: list.length, enquiries: list });
+      console.error("Supabase enquiries query error:", error.message);
+      res.status(500).json({ success: false, enquiries: [], error: error.message });
       return;
     }
 
     res.json({ success: true, count: data?.length || 0, enquiries: data || [] });
   } catch (err: unknown) {
-    res.status(500).json({ success: false, error: err instanceof Error ? err.message : "Error fetching enquiries" });
+    res.status(500).json({ success: false, enquiries: [], error: err instanceof Error ? err.message : "Error fetching enquiries" });
   }
 }
 
@@ -80,10 +64,7 @@ export async function createEnquiry(req: Request, res: Response): Promise<void> 
     const { data, error } = await supabase.from("enquiries").insert([newRecord]).select().single();
 
     if (error) {
-      console.warn("Supabase insert error (saving to fallback):", error.message);
-      const mock = { ...newRecord, id: `mock-${Date.now()}` };
-      fallbackEnquiries.unshift(mock);
-      res.status(201).json({ success: true, enquiry: mock });
+      res.status(400).json({ success: false, error: error.message });
       return;
     }
 
@@ -126,13 +107,8 @@ export async function updateEnquiry(req: Request, res: Response): Promise<void> 
     const { data, error } = await supabase.from("enquiries").update(body).eq("id", id).select().single();
 
     if (error) {
-      console.warn("Supabase update error (updating fallback):", error.message);
-      const idx = fallbackEnquiries.findIndex((e) => e.id === id);
-      if (idx !== -1) {
-        fallbackEnquiries[idx] = { ...fallbackEnquiries[idx], ...body };
-        res.json({ success: true, enquiry: fallbackEnquiries[idx] });
-        return;
-      }
+      res.status(400).json({ success: false, error: error.message });
+      return;
     }
 
     res.json({ success: true, enquiry: data });
@@ -150,9 +126,8 @@ export async function deleteEnquiry(req: Request, res: Response): Promise<void> 
     const { error } = await supabase.from("enquiries").delete().eq("id", id);
 
     if (error) {
-      console.warn("Supabase delete error (deleting fallback):", error.message);
-      const idx = fallbackEnquiries.findIndex((e) => e.id === id);
-      if (idx !== -1) fallbackEnquiries.splice(idx, 1);
+      res.status(400).json({ success: false, error: error.message });
+      return;
     }
 
     res.json({ success: true, message: "Enquiry deleted successfully" });

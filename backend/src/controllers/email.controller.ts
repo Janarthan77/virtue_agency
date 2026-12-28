@@ -1,7 +1,6 @@
 import { Request, Response } from "express";
 import { sendEmail } from "../services/resend.service.js";
 import { supabase } from "../services/supabase.service.js";
-import { fallbackEnquiries } from "./enquiries.controller.js";
 
 export async function handleSendEmail(req: Request, res: Response): Promise<void> {
   try {
@@ -65,15 +64,6 @@ export async function handleSendEmail(req: Request, res: Response): Promise<void
           mail_history: updatedHistory,
         })
         .eq("id", enquiryId);
-
-      const fallbackIdx = fallbackEnquiries.findIndex((e) => e.id === enquiryId);
-      if (fallbackIdx !== -1) {
-        fallbackEnquiries[fallbackIdx].status = "mail_sent";
-        fallbackEnquiries[fallbackIdx].mail_history = [
-          ...(fallbackEnquiries[fallbackIdx].mail_history || []),
-          mailRecord,
-        ];
-      }
     }
 
     res.json({
