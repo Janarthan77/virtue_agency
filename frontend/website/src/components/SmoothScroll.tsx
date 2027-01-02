@@ -33,17 +33,22 @@ export default function SmoothScroll({ children }: { children: React.ReactNode }
     gsap.ticker.add(lenisRaf);
     gsap.ticker.lagSmoothing(0);
 
-    // Keep Lenis synchronized when dynamic content or images expand page height
+    // Keep Lenis synchronized when dynamic content or images expand page height (debounced for INP)
     let resizeObserver: ResizeObserver | null = null;
+    let resizeTimer: ReturnType<typeof setTimeout> | null = null;
     if (typeof ResizeObserver !== "undefined" && document.body) {
       resizeObserver = new ResizeObserver(() => {
-        lenis.resize();
-        ScrollTrigger.refresh();
+        if (resizeTimer) clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => {
+          lenis.resize();
+          ScrollTrigger.refresh();
+        }, 150);
       });
       resizeObserver.observe(document.body);
     }
 
     return () => {
+      if (resizeTimer) clearTimeout(resizeTimer);
       if (resizeObserver) resizeObserver.disconnect();
       gsap.ticker.remove(lenisRaf);
       lenis.destroy();

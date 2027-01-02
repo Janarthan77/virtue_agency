@@ -64,8 +64,25 @@ export function FAQSection({ variant = "home" }: FAQSectionProps) {
 
   const toggle = (i: number) => setOpenIdx(openIdx === i ? null : i);
 
+  const faqJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faqs.map((item) => ({
+      "@type": "Question",
+      name: item.q,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: item.a,
+      },
+    })),
+  };
+
   return (
     <section id="faq" className="bg-[#0F172A] py-28 relative overflow-hidden">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
+      />
       {/* Glow */}
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[400px] bg-[#FFFFFF]/6 blur-[120px] rounded-full pointer-events-none" />
 

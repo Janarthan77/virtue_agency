@@ -93,9 +93,11 @@ const SLIDE_DURATION = 6000;
 
 export function HeroSlider() {
   const [current, setCurrent] = useState(0);
+  const [hasInteracted, setHasInteracted] = useState(false);
   const touchStartX = useRef<number | null>(null);
 
   const goTo = useCallback((idx: number) => {
+    setHasInteracted(true);
     setCurrent(idx);
   }, []);
 
@@ -142,7 +144,7 @@ export function HeroSlider() {
       <AnimatePresence mode="sync">
         <motion.div
           key={`bg-${current}`}
-          initial={{ opacity: 0, scale: 1.08 }}
+          initial={hasInteracted ? { opacity: 0, scale: 1.08 } : false}
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0, scale: 1 }}
           transition={{ duration: 1.2, ease: [0.25, 0.46, 0.45, 0.94] }}
@@ -155,6 +157,7 @@ export function HeroSlider() {
             sizes="100vw"
             className="object-cover"
             priority={current === 0}
+            fetchPriority={current === 0 ? "high" : "auto"}
           />
           <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/55 to-black/30" />
           <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30" />
