@@ -43,9 +43,6 @@ const ProjectsSection = dynamic(() => import("@/components/ProjectsSection").the
 const GallerySection = dynamic(() => import("@/components/GallerySection").then((m) => m.GallerySection), {
   loading: () => <div className="min-h-[400px] bg-[#0B0F19]" />,
 });
-const ClientReviewsSection = dynamic(() => import("@/components/GoogleReviewsSection").then((m) => m.ClientReviewsSection), {
-  loading: () => <div className="min-h-[400px] bg-[#0B0F19]" />,
-});
 const FAQSection = dynamic(() => import("@/components/FAQSection").then((m) => m.FAQSection), {
   loading: () => <div className="min-h-[300px] bg-[#0F172A]" />,
 });
@@ -290,9 +287,6 @@ export default function Home() {
 
       {/* 4 · GALLERY SECTION */}
       <GallerySection />
-
-      {/* 7 · CLIENT REVIEWS & TESTIMONIALS */}
-      <ClientReviewsSection />
 
       {/* 8 · FAQ */}
       <FAQSection variant="home" />
